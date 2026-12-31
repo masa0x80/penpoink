@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(480 575) rotate(-6) scale(1.15) translate(-440 -605)">
+    <!-- 描きかけの鼻の輪郭（かまぼこ型。終点がペン先） -->
+    <path d="M737 604A300 260 0 0 1 740 640V680A150 150 0 0 1 590 830H290A150 150 0 0 1 140 680V640A300 260 0 0 1 633 441" fill="none" stroke="#d65f52" stroke-width="90" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- 鼻の穴 -->
+    <ellipse cx="345" cy="630" rx="42" ry="70" fill="#d65f52"/>
+    <ellipse cx="535" cy="630" rx="42" ry="70" fill="#d65f52"/>
+  </g>
+</svg>
