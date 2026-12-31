@@ -138,6 +138,12 @@ final class InkOverlay {
         (windows.first { $0.frame.contains(location) } ?? windows.first)?.makeKey()
     }
 
+    /// 直近に描いた線を消す。
+    func undo() {
+        guard isActive, pen.undo() else { return }
+        windows.forEach { $0.ink.show(pen.strokes) }
+    }
+
     private func showWindows() {
         closeWindows()
         windows = NSScreen.screens.map { InkWindow(frame: $0.frame) }

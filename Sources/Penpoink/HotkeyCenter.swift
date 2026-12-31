@@ -4,8 +4,9 @@ import PenpoinkCore
 /// 他のアプリが最前面でも効くショートカット。Carbon の API は特別な権限を必要としない。
 final class HotkeyCenter {
     private static let signature: OSType = 0x5045_4E50 // "PENP"
-    private var references: [EventHotKeyRef] = []
+    private var references: [UInt32: EventHotKeyRef] = [:]
     private var handlers: [UInt32: () -> Void] = [:]
+    private var lastID: UInt32 = 0
 
     init() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -13,23 +14,23 @@ final class HotkeyCenter {
                             Unmanaged.passUnretained(self).toOpaque(), nil)
     }
 
-    func unregisterAll() {
-        references.forEach { UnregisterEventHotKey($0) }
-        references = []
-        handlers = [:]
+    func unregister(_ id: UInt32) {
+        if let reference = references.removeValue(forKey: id) { UnregisterEventHotKey(reference) }
+        handlers[id] = nil
     }
 
-    /// 他のアプリと衝突しているなど、登録できなければ false を返す。
-    func register(_ hotkey: Hotkey, handler: @escaping () -> Void) -> Bool {
-        let id = UInt32(handlers.count + 1)
+    /// 解除に使う番号を返す。他のアプリと衝突しているなど、登録できなければ nil を返す。
+    func register(_ hotkey: Hotkey, handler: @escaping () -> Void) -> UInt32? {
+        lastID += 1
+        let id = lastID
         var reference: EventHotKeyRef?
         let status = RegisterEventHotKey(
             hotkey.keyCode, hotkey.modifiers.rawValue, EventHotKeyID(signature: Self.signature, id: id),
             GetApplicationEventTarget(), 0, &reference)
-        guard status == noErr, let reference else { return false }
-        references.append(reference)
+        guard status == noErr, let reference else { return nil }
+        references[id] = reference
         handlers[id] = handler
-        return true
+        return id
     }
 
     fileprivate func fire(_ id: UInt32) { handlers[id]?() }

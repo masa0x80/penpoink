@@ -24,6 +24,8 @@ public struct Pen: Sendable {
     /// ボタンを押せば描ける状態か。描き始めたあとは、キーを先に離してもボタンを離すまで続く
     public private(set) var isArmed = false
     private var isDrawing = false
+    /// 線を消したあと、押したままのボタンで続きを描かないよう、一度離されるのを待つ
+    private var waitsForRelease = false
 
     public init() {}
 
@@ -32,8 +34,9 @@ public struct Pen: Sendable {
         if !isButtonDown {
             // ボタンを押したあとでキーを押したもの（下のアプリでのドラッグ）では描かない
             isArmed = isKeyDown
+            waitsForRelease = false
         }
-        guard isArmed, isKeyDown, isButtonDown else {
+        guard isArmed, isKeyDown, isButtonDown, !waitsForRelease else {
             guard isDrawing else { return false }
             isDrawing = false
             // クリックしただけで動かさなかったものは残さない
@@ -49,5 +52,12 @@ public struct Pen: Sendable {
         guard hypot(location.x - last.x, location.y - last.y) >= 1 else { return false }
         strokes[strokes.count - 1].points.append(location)
         return true
+    }
+
+    /// 直近の線を消す。線が変わったら true を返す。
+    public mutating func undo() -> Bool {
+        isDrawing = false
+        waitsForRelease = true
+        return strokes.popLast() != nil
     }
 }

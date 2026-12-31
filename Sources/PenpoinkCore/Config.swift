@@ -4,9 +4,12 @@ import Foundation
 public struct Config: Equatable, Sendable {
     /// 書き込みモードを始める・終えるショートカット。nil なら割り当てない
     public var hotkey = Hotkey("option+control+space")
-    /// 線を描くときに押す修飾キー
+    /// 線を描く・消すときに押す修飾キー
     public var operationModifiers: Modifiers = [.option, .control]
     public var line = LineStyle()
+
+    /// 直近の線を消すショートカット
+    public var undoHotkey: Hotkey { Hotkey(key: "backspace", modifiers: operationModifiers) }
 
     public init() {}
 
@@ -64,8 +67,8 @@ public struct Config: Equatable, Sendable {
         # 書き込みモードを始める・終えるキー。"" にすると割り当てない（メニューバーからは操作できる）
         hotkey = "option+control+space"
 
-        # 線を描くときに押すキー: "control" "option" "shift" "cmd"（"option+control" のような組み合わせも可）
-        # 押しながらドラッグすると線を描く
+        # 線の操作で押すキー: "control" "option" "shift" "cmd"（"option+control" のような組み合わせも可）
+        # 押しながらドラッグすると線を描く。Backspace で直近の線を消す
         operationModifier = "option+control"
 
         [line]

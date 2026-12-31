@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotkeys = HotkeyCenter()
     private let hud = HUD()
     private lazy var watcher = FileWatcher { [weak self] in self?.reloadConfig() }
+    private var toggleHotkeyID: UInt32?
+    private var operationHotkeyIDs: [UInt32] = []
     private var statusItem: NSStatusItem?
     private let toggleItem = NSMenuItem(title: "", action: #selector(toggleOverlay), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "ログイン時に起動", action: #selector(toggleLoginItem), keyEquivalent: "")
@@ -19,7 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         setUpStatusItem()
-        overlay.onChange = { [weak self] in self?.updateIcon() }
+        overlay.onChange = { [weak self] in
+            self?.updateIcon()
+            self?.updateOperationHotkeys()
+        }
         do {
             try Config.createIfMissing(at: configFile)
         } catch {
@@ -45,10 +50,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func apply(_ config: Config) {
         overlay.config = config
-        hotkeys.unregisterAll()
-        if let hotkey = config.hotkey, !hotkeys.register(hotkey, handler: { [weak self] in self?.overlay.toggle() }) {
-            hud.showError("ショートカット \(hotkey.symbol) を登録できません")
+        toggleHotkeyID.map(hotkeys.unregister)
+        toggleHotkeyID = config.hotkey.flatMap { hotkey in
+            register(hotkey) { [weak self] in self?.overlay.toggle() }
         }
+        updateOperationHotkeys()
+    }
+
+    /// ほかのアプリのショートカットと重なることがあるので、書き込みモードの間だけ割り当てる。
+    private func updateOperationHotkeys() {
+        operationHotkeyIDs.forEach(hotkeys.unregister)
+        operationHotkeyIDs = []
+        guard overlay.isActive else { return }
+        let undo = register(overlay.config.undoHotkey) { [weak self] in self?.overlay.undo() }
+        operationHotkeyIDs = [undo].compactMap(\.self)
+    }
+
+    private func register(_ hotkey: Hotkey, handler: @escaping () -> Void) -> UInt32? {
+        let id = hotkeys.register(hotkey, handler: handler)
+        if id == nil { hud.showError("ショートカット \(hotkey.symbol) を登録できません") }
+        return id
     }
 
     // MARK: - メニューバー

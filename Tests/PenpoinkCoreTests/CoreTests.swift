@@ -57,6 +57,8 @@ import Testing
         pen.update(location: CGPoint(x: x, y: 0), isKeyDown: key, isButtonDown: button, style: LineStyle())
     }
 
+    private mutating func undo() -> Bool { pen.undo() }
+
     /// キーを押したままドラッグして、ボタンを離す
     private mutating func drag(_ xs: Double...) {
         _ = move(xs[0], button: false)
@@ -102,6 +104,34 @@ import Testing
         #expect(!move(0.5))
         #expect(move(0.5, button: false))
         #expect(pen.strokes.isEmpty)
+    }
+
+    @Test mutating func undoRemovesLatestStroke() {
+        #expect(!undo())
+        drag(0, 20)
+        drag(100, 120)
+        #expect(undo())
+        #expect(xs == [[0, 20]])
+        #expect(undo())
+        #expect(pen.strokes.isEmpty)
+        drag(200, 220)
+        #expect(xs == [[200, 220]])
+    }
+
+    @Test mutating func undoStopsStrokeBeingDrawn() {
+        drag(0, 20)
+        for x in [100.0, 120] { _ = move(x) }
+        #expect(undo())
+        #expect(!move(140))
+        #expect(xs == [[0, 20]])
+        drag(200, 220)
+        #expect(xs == [[0, 20], [200, 220]])
+    }
+
+    @Test func hotkeySymbols() {
+        let config = Config()
+        #expect(config.hotkey?.symbol == "⌃⌥Space")
+        #expect(config.undoHotkey.symbol == "⌃⌥⌫")
     }
 
     @Test mutating func pathRunsFromFirstToLastPoint() {
