@@ -23,7 +23,7 @@ public struct Pen: Sendable {
     public private(set) var strokes: [Stroke] = []
     /// ボタンを押せば描ける状態か。描き始めたあとは、キーを先に離してもボタンを離すまで続く
     public private(set) var isArmed = false
-    private var isDrawing = false
+    public private(set) var isDrawing = false
     /// 線を消したあと、押したままのボタンで続きを描かないよう、一度離されるのを待つ
     private var waitsForRelease = false
 

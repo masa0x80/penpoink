@@ -138,6 +138,13 @@ final class InkOverlay {
         (windows.first { $0.frame.contains(location) } ?? windows.first)?.makeKey()
     }
 
+    /// 次に描く線から太さを変える。設定ファイルには書かず、アプリを終了するまで維持する。
+    func changeWidth(by delta: Double) {
+        // 描いている線の太さは変わらないので、輪とずれないよう、描き終えるまで受け付けない
+        guard !pen.isDrawing else { return }
+        config.line.changeWidth(by: delta)
+    }
+
     /// 直近に描いた線を消す。
     func undo() {
         guard isActive, pen.undo() else { return }

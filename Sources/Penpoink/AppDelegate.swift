@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var watcher = FileWatcher { [weak self] in self?.reloadConfig() }
     private var toggleHotkeyID: UInt32?
     private var operationHotkeyIDs: [UInt32] = []
+    /// 最後に読んだ設定ファイルの線の太さ
+    private var widthInFile: Double?
     private var statusItem: NSStatusItem?
     private let toggleItem = NSMenuItem(title: "", action: #selector(toggleOverlay), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "ログイン時に起動", action: #selector(toggleLoginItem), keyEquivalent: "")
@@ -41,7 +43,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // リンク先が変わることがあるので、読み直すたびに指定する
         watcher.watch([configFile])
         do {
-            let config = try Config.read(from: configFile) ?? Config()
+            var config = try Config.read(from: configFile) ?? Config()
+            // ファイルの太さが変わっていなければ、ショートカットで変えた太さを維持する
+            let width = config.line.width
+            if width == widthInFile { config.line.width = overlay.config.line.width }
+            widthInFile = width
             if config != overlay.config { apply(config) }
         } catch {
             hud.showError("設定ファイルを読み込めません: \(error.localizedDescription)")
@@ -62,12 +68,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         operationHotkeyIDs.forEach(hotkeys.unregister)
         operationHotkeyIDs = []
         guard overlay.isActive else { return }
-        let undo = register(overlay.config.undoHotkey) { [weak self] in self?.overlay.undo() }
-        operationHotkeyIDs = [undo].compactMap(\.self)
+        let config = overlay.config
+        let undo = register(config.undoHotkey) { [weak self] in self?.overlay.undo() }
+        let thicker = config.thickerHotkeys(isJIS: HotkeyCenter.isJISKeyboard).map {
+            register($0, repeats: true) { [weak self] in self?.overlay.changeWidth(by: 1) }
+        }
+        let thinner = config.thinnerHotkeys.map {
+            register($0, repeats: true) { [weak self] in self?.overlay.changeWidth(by: -1) }
+        }
+        operationHotkeyIDs = ([undo] + thicker + thinner).compactMap(\.self)
     }
 
-    private func register(_ hotkey: Hotkey, handler: @escaping () -> Void) -> UInt32? {
-        let id = hotkeys.register(hotkey, handler: handler)
+    private func register(_ hotkey: Hotkey, repeats: Bool = false, handler: @escaping () -> Void) -> UInt32? {
+        let id = hotkeys.register(hotkey, repeats: repeats, handler: handler)
         if id == nil { hud.showError("ショートカット \(hotkey.symbol) を登録できません") }
         return id
     }

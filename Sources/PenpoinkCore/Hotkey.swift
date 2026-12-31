@@ -31,6 +31,7 @@ public struct Hotkey: Equatable, Sendable {
         let key = Self.keyCodes.first { $0.value == keyCode }?.key ?? ""
         let symbols = [
             "return": "⏎", "tab": "⇥", "space": "Space", "escape": "⎋", "backspace": "⌫", "left": "←", "right": "→", "down": "↓", "up": "↑",
+            "keypad+": "+", "keypad-": "-",
         ]
         return modifiers.symbol + (symbols[key] ?? key.uppercased())
     }
@@ -43,7 +44,7 @@ public struct Hotkey: Equatable, Sendable {
         "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35,
         "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, "return": 36, "tab": 48, "space": 49, "backspace": 51, "escape": 53,
         "-": 27, "=": 24, "[": 33, "]": 30, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "`": 50, "\\": 42,
-        "left": 123, "right": 124, "down": 125, "up": 126,
+        "keypad+": 69, "keypad-": 78, "left": 123, "right": 124, "down": 125, "up": 126,
         "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100,
         "f9": 101, "f10": 109, "f11": 103, "f12": 111,
     ]

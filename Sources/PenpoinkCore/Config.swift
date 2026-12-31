@@ -4,12 +4,24 @@ import Foundation
 public struct Config: Equatable, Sendable {
     /// 書き込みモードを始める・終えるショートカット。nil なら割り当てない
     public var hotkey = Hotkey("option+control+space")
-    /// 線を描く・消すときに押す修飾キー
+    /// 線を描く・消す・太さを変えるときに押す修飾キー
     public var operationModifiers: Modifiers = [.option, .control]
     public var line = LineStyle()
 
     /// 直近の線を消すショートカット
     public var undoHotkey: Hotkey { Hotkey(key: "backspace", modifiers: operationModifiers) }
+    /// 線を太くするショートカット。＋ は、Shift を押しても押さなくてもよい
+    public func thickerHotkeys(isJIS: Bool) -> [Hotkey] {
+        let plus = isJIS ? ";" : "="
+        let withShift = operationModifiers.union(.shift)
+        return [Hotkey(key: plus, modifiers: operationModifiers), Hotkey(key: "keypad+", modifiers: operationModifiers)]
+            + (withShift == operationModifiers ? [] : [Hotkey(key: plus, modifiers: withShift)])
+    }
+
+    /// 線を細くするショートカット
+    public var thinnerHotkeys: [Hotkey] {
+        ["-", "keypad-"].map { Hotkey(key: $0, modifiers: operationModifiers) }
+    }
 
     public init() {}
 
@@ -47,7 +59,7 @@ public struct Config: Equatable, Sendable {
             case .float(let value): value
             default: nil
             }
-            guard let width, (0.5...200).contains(width) else { throw ConfigError(key: "line.width") }
+            guard let width, LineStyle.widthRange.contains(width) else { throw ConfigError(key: "line.width") }
             line.width = width
         }
     }
@@ -68,7 +80,7 @@ public struct Config: Equatable, Sendable {
         hotkey = "option+control+space"
 
         # 線の操作で押すキー: "control" "option" "shift" "cmd"（"option+control" のような組み合わせも可）
-        # 押しながらドラッグすると線を描く。Backspace で直近の線を消す
+        # 押しながらドラッグすると線を描く。Backspace で直近の線を消し、+ と - で太さを変える
         operationModifier = "option+control"
 
         [line]
@@ -96,7 +108,15 @@ public struct ConfigError: LocalizedError, Equatable {
 public struct LineStyle: Equatable, Sendable {
     public var color = LineColor(red: 0xD6 / 255, green: 0x5F / 255, blue: 0x52 / 255, alpha: 0x88 / 255)
     public var width = 8.0
+    static let widthRange = 0.5...200.0
+
     public init() {}
+
+    /// 1 ポイント単位で太さを変える。細くするときは 1 で止める。
+    public mutating func changeWidth(by delta: Double) {
+        let minimum = min(width, 1)
+        width = min(max(width + delta, minimum), Self.widthRange.upperBound)
+    }
 }
 
 public struct LineColor: Equatable, Sendable {

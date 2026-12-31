@@ -50,6 +50,16 @@ import Testing
     }
 }
 
+@Suite struct LineStyleTests {
+    @Test(arguments: [(5.0, 1.0, 6.0), (2.5, -1, 1.5), (1.5, -1, 1), (1, -1, 1), (0.5, -1, 0.5), (0.5, 1, 1.5), (199.5, 1, 200)])
+    func changesWidthWithinRange(width: Double, delta: Double, expected: Double) {
+        var style = LineStyle()
+        style.width = width
+        style.changeWidth(by: delta)
+        #expect(style.width == expected)
+    }
+}
+
 @Suite struct PenTests {
     private var pen = Pen()
 
@@ -129,9 +139,15 @@ import Testing
     }
 
     @Test func hotkeySymbols() {
-        let config = Config()
+        var config = Config()
         #expect(config.hotkey?.symbol == "⌃⌥Space")
         #expect(config.undoHotkey.symbol == "⌃⌥⌫")
+        #expect(config.thickerHotkeys(isJIS: false).map(\.symbol) == ["⌃⌥=", "⌃⌥+", "⌃⌥⇧="])
+        #expect(config.thickerHotkeys(isJIS: true).map(\.symbol) == ["⌃⌥;", "⌃⌥+", "⌃⌥⇧;"])
+        #expect(config.thinnerHotkeys.map(\.symbol) == ["⌃⌥-", "⌃⌥-"])
+        // Shift を含む設定では、同じものを重ねて登録しない
+        config.operationModifiers = [.command, .shift]
+        #expect(config.thickerHotkeys(isJIS: false).map(\.symbol) == ["⇧⌘=", "⇧⌘+"])
     }
 
     @Test mutating func pathRunsFromFirstToLastPoint() {

@@ -67,6 +67,27 @@ import Testing
         #expect(abs(try alpha(of: view, at: CGPoint(x: 153, y: 50)) - 0.5) < 0.05)
     }
 
+    @Test func hotkeyRepeatsUntilReleased() async throws {
+        let center = HotkeyCenter()
+        var counts = [0, 0]
+        // 実際には使われない組み合わせで登録する
+        let keys = try ["f11", "f12"].map { try #require(Hotkey("ctrl+option+shift+cmd+" + $0)) }
+        let once = try #require(center.register(keys[0]) { counts[0] += 1 })
+        let repeating = try #require(center.register(keys[1], repeats: true) { counts[1] += 1 })
+        defer { [once, repeating].forEach(center.unregister) }
+        let wait = NSEvent.keyRepeatDelay + NSEvent.keyRepeatInterval * 5
+        center.press(once)
+        try await Task.sleep(for: .seconds(wait))
+        center.press(repeating)
+        #expect(counts == [1, 1])
+        try await Task.sleep(for: .seconds(wait))
+        center.stopRepeating()
+        let count = counts[1]
+        #expect(count > 1)
+        try await Task.sleep(for: .seconds(wait))
+        #expect(counts == [1, count])
+    }
+
     @Test(arguments: [false, true])
     func snoutIconFillsWhileActive(isFilled: Bool) throws {
         let image = SnoutIcon.image(isFilled: isFilled)
