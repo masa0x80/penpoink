@@ -65,9 +65,9 @@ final class InkOverlay {
         setCapturing(pen.isArmed, at: location)
         for window in windows {
             if pen.isArmed {
-                window.ring.show(at: location, style: config.line, isPressed: isButtonDown)
+                window.arrow.show(at: location, style: config.line, isPressed: isButtonDown)
             } else {
-                window.ring.isHidden = true
+                window.arrow.isHidden = true
             }
         }
     }
@@ -140,7 +140,7 @@ final class InkOverlay {
 
     /// 次に描く線から太さを変える。設定ファイルには書かず、アプリを終了するまで維持する。
     func changeWidth(by delta: Double) {
-        // 描いている線の太さは変わらないので、輪とずれないよう、描き終えるまで受け付けない
+        // 描いている線の太さは変わらないので、矢印の大きさとずれないよう、描き終えるまで受け付けない
         guard !pen.isDrawing else { return }
         config.line.changeWidth(by: delta)
     }
@@ -193,17 +193,17 @@ class OverlayWindow: NSPanel {
 
 final class InkWindow: OverlayWindow {
     let ink: InkView
-    let ring: RingView
+    let arrow: ArrowView
 
     override init(frame: NSRect) {
         let bounds = NSRect(origin: .zero, size: frame.size)
         ink = InkView(frame: bounds, origin: frame.origin)
-        ring = RingView(frame: bounds, origin: frame.origin)
+        arrow = ArrowView(frame: bounds, origin: frame.origin)
         super.init(frame: frame)
         ignoresMouseEvents = true
         let content = NSView(frame: bounds)
         content.addSubview(ink)
-        content.addSubview(ring)
+        content.addSubview(arrow)
         contentView = content
     }
 

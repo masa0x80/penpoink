@@ -48,23 +48,28 @@ import Testing
         #expect(window.styleMask.contains(.nonactivatingPanel))
     }
 
-    @Test func ringFollowsPointerInLineColor() throws {
-        let view = RingView(frame: NSRect(x: 0, y: 0, width: 200, height: 100), origin: CGPoint(x: -200, y: 50))
+    @Test func arrowPointsAtPointerInLineColor() throws {
+        let view = ArrowView(frame: NSRect(x: 0, y: 0, width: 200, height: 100), origin: CGPoint(x: -200, y: 50))
         var style = LineStyle()
         style.width = 10
         style.color = try #require(LineColor(hex: "#0000FF80"))
-        // 外側の直径は 60、輪の線の太さは 12 なので、中心から 18〜30 離れたところに輪がある
-        view.show(at: CGPoint(x: -150, y: 100), style: style, isPressed: false)
-        for x in [69.0, 79] { #expect(abs(try alpha(of: view, at: CGPoint(x: x, y: 50)) - 0.5) < 0.05) }
-        for x in [66.0, 81] { #expect(try alpha(of: view, at: CGPoint(x: x, y: 50)) == 0) }
-        #expect(try alpha(of: view, at: CGPoint(x: 50, y: 50)) == 0)
-        view.show(at: CGPoint(x: -50, y: 100), style: style, isPressed: false)
-        #expect(try alpha(of: view, at: CGPoint(x: 68, y: 50)) == 0)
-        #expect(abs(try alpha(of: view, at: CGPoint(x: 175, y: 50)) - 0.5) < 0.05)
-        // 押すと、外側の直径が線の太さと同じ 10 になる
-        view.show(at: CGPoint(x: -50, y: 100), style: style, isPressed: true)
-        #expect(try alpha(of: view, at: CGPoint(x: 175, y: 50)) == 0)
-        #expect(abs(try alpha(of: view, at: CGPoint(x: 153, y: 50)) - 0.5) < 0.05)
+        /// 先端から右下へ offset ずつ離れた点の不透明度
+        func alpha(_ offset: Double, from tip: CGPoint) throws -> Double {
+            try self.alpha(of: view, at: CGPoint(x: tip.x + offset, y: tip.y - offset))
+        }
+        // 大きさは 60 で、後ろのくぼみは先端から右下へ 32 ずつ離れたところにある
+        let (first, second) = (CGPoint(x: 50, y: 80), CGPoint(x: 120, y: 80))
+        view.show(at: CGPoint(x: -150, y: 130), style: style, isPressed: false)
+        for offset in [5.0, 28] { #expect(abs(try alpha(offset, from: first) - 0.5) < 0.05) }
+        for offset in [-3.0, 36] { #expect(try alpha(offset, from: first) == 0) }
+        view.show(at: CGPoint(x: -80, y: 130), style: style, isPressed: false)
+        #expect(try alpha(20, from: first) == 0)
+        #expect(abs(try alpha(28, from: second) - 0.5) < 0.05)
+        // 押している間は消え、離すと元の大きさに戻る
+        view.show(at: CGPoint(x: -80, y: 130), style: style, isPressed: true)
+        for offset in [0.0, 1, 5, 28] { #expect(try alpha(offset, from: second) == 0) }
+        view.show(at: CGPoint(x: -80, y: 130), style: style, isPressed: false)
+        #expect(abs(try alpha(28, from: second) - 0.5) < 0.05)
     }
 
     @Test func hotkeyRepeatsUntilReleased() async throws {
