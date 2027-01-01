@@ -23,6 +23,14 @@ final class ArrowView: NSView {
     private let arrow = CAShapeLayer()
     private let origin: CGPoint
     private var size: CGFloat?
+    private var shown: Appearance?
+
+    private struct Appearance: Equatable {
+        let location: CGPoint
+        let style: LineStyle
+        let isPressed: Bool
+        let scale: CGFloat
+    }
 
     /// origin は、このビューの左下の、全画面で共通の座標
     init(frame: NSRect, origin: CGPoint) {
@@ -38,13 +46,17 @@ final class ArrowView: NSView {
     required init?(coder _: NSCoder) { fatalError() }
 
     func show(at location: CGPoint, style: LineStyle, isPressed: Bool) {
+        let appearance = Appearance(
+            location: location, style: style, isPressed: isPressed, scale: window?.backingScaleFactor ?? 2)
+        guard isHidden || appearance != shown else { return }
+        shown = appearance
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         resize(to: Self.size(width: style.width, isPressed: isPressed), animated: !isHidden)
         isHidden = false
         arrow.fillColor = style.color.cgColor
-        arrow.contentsScale = window?.backingScaleFactor ?? 2
+        arrow.contentsScale = appearance.scale
         arrow.position = CGPoint(x: location.x - origin.x, y: location.y - origin.y)
     }
 

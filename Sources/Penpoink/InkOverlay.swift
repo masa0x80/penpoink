@@ -18,6 +18,7 @@ final class InkOverlay {
         image: NSImage(size: NSSize(width: 16, height: 16), flipped: false) { @Sendable _ in true }, hotSpot: .zero)
     private var pen = Pen()
     private var timer: Timer?
+    private var isPollingFast = false
     private var screenObserver: (any NSObjectProtocol)?
 
     func toggle() { isActive ? stop() : start() }
@@ -27,15 +28,7 @@ final class InkOverlay {
         isActive = true
         pen = Pen()
         showWindows()
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.update(
-                    location: NSEvent.mouseLocation, modifiers: Modifiers(NSEvent.modifierFlags),
-                    isButtonDown: NSEvent.pressedMouseButtons & 1 != 0)
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        startPolling(fast: false)
         // ディスプレイをつないだり外したりしても、書いた線を残す
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -56,6 +49,27 @@ final class InkOverlay {
         onChange()
     }
 
+    /// ポインターとキーを読み取る間隔を決める。描くためのキーに触れていない間は、間隔を空けて負荷を減らす。
+    private func startPolling(fast: Bool) {
+        timer?.invalidate()
+        isPollingFast = fast
+        let timer = Timer(timeInterval: fast ? 1.0 / 120 : 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poll() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func poll() {
+        let modifiers = Modifiers(NSEvent.modifierFlags)
+        update(
+            location: NSEvent.mouseLocation, modifiers: modifiers,
+            isButtonDown: NSEvent.pressedMouseButtons & 1 != 0)
+        // 組み合わせの一部を押した時点で速め、揃ったときにすぐ描けるようにする
+        let needsFast = pen.isArmed || !modifiers.isDisjoint(with: config.operationModifiers)
+        if needsFast != isPollingFast { startPolling(fast: needsFast) }
+    }
+
     /// ほかの修飾キーも押しているとき（⌃⌥⌘ のショートカットなど）は描かない。
     func update(location: CGPoint, modifiers: Modifiers, isButtonDown: Bool) {
         let hasChanged = pen.update(
@@ -66,7 +80,7 @@ final class InkOverlay {
         for window in windows {
             if pen.isArmed {
                 window.arrow.show(at: location, style: config.line, isPressed: isButtonDown)
-            } else {
+            } else if !window.arrow.isHidden {
                 window.arrow.isHidden = true
             }
         }
@@ -214,6 +228,8 @@ final class InkWindow: OverlayWindow {
 final class InkView: NSView {
     private let strokesLayer = CALayer()
     private var layers: [CAShapeLayer] = []
+    /// 最後の線の形
+    private var lastPath = StrokePath()
 
     /// origin は、このビューの左下の、全画面で共通の座標
     init(frame: NSRect, origin: CGPoint) {
@@ -240,7 +256,10 @@ final class InkView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        while layers.count > strokes.count { layers.removeLast().removeFromSuperlayer() }
+        while layers.count > strokes.count {
+            layers.removeLast().removeFromSuperlayer()
+            lastPath = StrokePath()
+        }
         for (index, stroke) in strokes.enumerated().dropFirst(max(0, layers.count - 1)) {
             if index == layers.count {
                 let layer = CAShapeLayer()
@@ -248,12 +267,14 @@ final class InkView: NSView {
                 layer.lineCap = .round
                 layer.lineJoin = .round
                 layer.contentsScale = scale
+                layer.strokeColor = stroke.style.color.cgColor
+                layer.lineWidth = stroke.style.width
                 strokesLayer.addSublayer(layer)
                 layers.append(layer)
+                lastPath = StrokePath()
             }
-            layers[index].strokeColor = stroke.style.color.cgColor
-            layers[index].lineWidth = stroke.style.width
-            layers[index].path = stroke.path
+            guard lastPath.pointCount != stroke.points.count else { continue }
+            layers[index].path = lastPath.extend(to: stroke.points)
         }
     }
 }

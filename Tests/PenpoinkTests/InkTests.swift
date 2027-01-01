@@ -31,6 +31,15 @@ import Testing
         #expect(try alpha(of: view, at: CGPoint(x: 150, y: 30)) == 0)
         view.show([])
         #expect(try alpha(of: view, at: CGPoint(x: 50, y: 30)) == 0)
+        // 消したあとに、点の数が同じ別の線を描く
+        _ = pen.undo()
+        _ = pen.update(location: .zero, isKeyDown: true, isButtonDown: false, style: style)
+        for x in stride(from: -180.0, through: -100, by: 10) {
+            _ = pen.update(location: CGPoint(x: x, y: 110), isKeyDown: true, isButtonDown: true, style: style)
+            view.show(pen.strokes)
+        }
+        #expect(try alpha(of: view, at: CGPoint(x: 50, y: 60)) == 1)
+        #expect(try alpha(of: view, at: CGPoint(x: 50, y: 30)) == 0)
     }
 
     @Test func windowPassesMouseThroughAndIsShared() {

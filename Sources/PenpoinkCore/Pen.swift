@@ -5,15 +5,31 @@ public struct Stroke: Equatable, Sendable {
     public internal(set) var points: [CGPoint]
     public let style: LineStyle
 
-    /// 点の間を曲線でつなぎ、手の動きに近い滑らかな線にする。
-    public var path: CGPath {
-        let path = CGMutablePath()
-        guard points.count > 1 else { return path }
-        path.move(to: points[0])
-        for (point, next) in zip(points, points.dropFirst()).dropFirst() {
-            path.addQuadCurve(to: CGPoint(x: (point.x + next.x) / 2, y: (point.y + next.y) / 2), control: point)
+}
+
+/// 点の間を曲線でつなぎ、手の動きに近い滑らかな線にする。点が増えたときは、増えた分だけを継ぎ足す。
+public final class StrokePath {
+    /// 最後の点へ向かう直線を除いた、もう形の変わらない部分
+    private let curves = CGMutablePath()
+    public private(set) var pointCount = 0
+
+    public init() {}
+
+    /// points は、前に渡したものの後ろに点を足したもの。
+    public func extend(to points: [CGPoint]) -> CGPath {
+        for index in pointCount..<max(pointCount, points.count) {
+            let point = points[index]
+            if index == 0 {
+                curves.move(to: point)
+            } else if index > 1 {
+                let control = points[index - 1]
+                curves.addQuadCurve(
+                    to: CGPoint(x: (control.x + point.x) / 2, y: (control.y + point.y) / 2), control: control)
+            }
         }
-        path.addLine(to: points[points.count - 1])
+        pointCount = max(pointCount, points.count)
+        guard points.count > 1, let last = points.last, let path = curves.mutableCopy() else { return CGMutablePath() }
+        path.addLine(to: last)
         return path
     }
 }

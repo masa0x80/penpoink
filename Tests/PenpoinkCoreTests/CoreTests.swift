@@ -152,7 +152,18 @@ import Testing
 
     @Test mutating func pathRunsFromFirstToLastPoint() {
         drag(0, 10, 20, 30)
-        #expect(pen.strokes[0].path.boundingBoxOfPath == CGRect(x: 0, y: 0, width: 30, height: 0))
-        #expect(pen.strokes[0].path.currentPoint == CGPoint(x: 30, y: 0))
+        let path = StrokePath().extend(to: pen.strokes[0].points)
+        #expect(path.boundingBoxOfPath == CGRect(x: 0, y: 0, width: 30, height: 0))
+        #expect(path.currentPoint == CGPoint(x: 30, y: 0))
+    }
+
+    @Test func extendedPathMatchesPathMadeAtOnce() {
+        let points = [(0, 0), (10, 5), (20, -5), (25, 10), (40, 0)].map { CGPoint(x: $0.0, y: $0.1) }
+        let path = StrokePath()
+        #expect(path.extend(to: []).isEmpty)
+        for count in 1...points.count {
+            let head = Array(points.prefix(count))
+            #expect(path.extend(to: head) == StrokePath().extend(to: head))
+        }
     }
 }
